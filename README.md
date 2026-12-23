@@ -2,6 +2,8 @@
 
 Reinforcement Learning course project by **Ahmed Ashraf**.
 
+**▶ Play it in your browser: https://ahmedashrafmm.github.io/smart-dice-board-game-rl/**
+
 A snakes-and-ladders board game in which **the player chooses the dice value (1–6)**. Five agents learn to win it by
 trial and error only: no shortest-path algorithm is given to them. Afterwards they are compared with each other and with the
 exact BFS optimum.
@@ -9,7 +11,7 @@ exact BFS optimum.
 | | |
 |---|---|
 | **Notebook** | [`notebooks/Smart_Dice_Board_Game_RL.ipynb`](notebooks/Smart_Dice_Board_Game_RL.ipynb): environment, agents, experiments, plots, challenges, report answers and an interactive GUI |
-| **Playable web game** | [`docs/index.html`](docs/index.html): one file, no installation; the agents train live in the browser |
+| **Playable web game** | [play online](https://ahmedashrafmm.github.io/smart-dice-board-game-rl/) or open [`docs/index.html`](docs/index.html): one file, no installation; the agents train live in the browser |
 | **Presentation** | [`presentation/Smart_Dice_Game_Presentation.pptx`](presentation/Smart_Dice_Game_Presentation.pptx) (10 minutes, with speaker notes) |
 
 ## The problem as an MDP
@@ -92,7 +94,8 @@ The full experiments take about 35–50 minutes on a CPU. For the GUI only, run 
 
 ## Playing the web game
 
-Download [`docs/index.html`](docs/index.html) and open it in any modern browser. You can choose any board size from 20 to
+Play it at **https://ahmedashrafmm.github.io/smart-dice-board-game-rl/**, or download [`docs/index.html`](docs/index.html)
+and open it in any modern browser. You can choose any board size from 20 to
 200 squares, the dice rule (classic, or two random rolls) and the mode (solo, race the AI, or watch the AI). You can pick
 any of the five agents, which train live. There are also hints, the BFS optimal route, the model's roll on every square,
 live learning curves and a model arena.
