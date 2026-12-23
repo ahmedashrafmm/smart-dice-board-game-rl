@@ -1,0 +1,1183 @@
+<meta charset="utf-8">
+<title>Smart Dice Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: control panel | board | play panel, with tabs (training, arena, scores, rules) below. Game-table palette. */
+:root{
+  --bg:#E9EEEA; --panel:#FFFFFF; --ink:#18212B; --muted:#5B6873; --line:#D3DCD6; --soft:#F2F5F2;
+  --accent:#0E7C6B; --accent-ink:#FFFFFF; --accent-soft:#D5EDE7;
+  --ladder:#2F9E44; --snake:#D6336C; --gold:#E9B10A; --you:#1C7ED6; --ai:#E8590C;
+  --tile-a:#FBFCF8; --tile-b:#EDF2E8; --tile-start:#D6E9FB; --tile-goal:#FFE7A3; --tile-up:#DDF3DF; --tile-down:#F9DDE6; --tile-line:#D8E0D3;
+  --good:#2F9E44; --bad:#D6336C;
+  --display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10161B; --panel:#1A2229; --ink:#E5ECEF; --muted:#98A6B0; --line:#2C3842; --soft:#212B33;
+  --accent:#2BB59C; --accent-ink:#06211C; --accent-soft:#163A35;
+  --ladder:#4CC266; --snake:#F06595; --gold:#F5C842; --you:#4DABF7; --ai:#FF8A3D;
+  --tile-a:#1E2830; --tile-b:#232F38; --tile-start:#1D3550; --tile-goal:#4A3D12; --tile-up:#1C3A26; --tile-down:#45202F; --tile-line:#2D3A44;
+  --good:#4CC266; --bad:#F06595; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10161B; --panel:#1A2229; --ink:#E5ECEF; --muted:#98A6B0; --line:#2C3842; --soft:#212B33;
+  --accent:#2BB59C; --accent-ink:#06211C; --accent-soft:#163A35;
+  --ladder:#4CC266; --snake:#F06595; --gold:#F5C842; --you:#4DABF7; --ai:#FF8A3D;
+  --tile-a:#1E2830; --tile-b:#232F38; --tile-start:#1D3550; --tile-goal:#4A3D12; --tile-up:#1C3A26; --tile-down:#45202F; --tile-line:#2D3A44;
+  --good:#4CC266; --bad:#F06595; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 40px}
+.app{max-width:1440px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,3.2vw,38px);margin:0;letter-spacing:.2px;display:flex;align-items:center;gap:10px}
+h1 .logo{width:38px;height:38px;flex:none}
+.tagline{color:var(--muted);margin:4px 0 0;max-width:62ch}
+.credit{color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media (max-width:1150px){.layout{grid-template-columns:270px minmax(0,1fr)} .play{grid-column:1 / -1}}
+@media (max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel h2{font-family:var(--display);font-weight:600;font-size:17px;margin:0}
+.group{display:flex;flex-direction:column;gap:8px}
+.group-title{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+label.field{display:flex;flex-direction:column;gap:4px;font-weight:500}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{min-width:0}
+select,input[type=number]{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:7px 9px;width:100%}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.range-head{display:flex;justify-content:space-between;font-weight:500}
+.range-head output{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer}
+.check input{accent-color:var(--accent);margin-top:3px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:8px 12px;font-weight:600}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-family:var(--display);font-size:16px;padding:10px 14px}
+.btn-icon{flex:none;width:40px;padding:7px 0}
+.progress{display:flex;flex-direction:column;gap:6px}
+.bar{height:8px;border-radius:6px;background:var(--soft);overflow:hidden;border:1px solid var(--line)}
+.bar > i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.status{font-size:13px;color:var(--muted);min-height:1.2em}
+.status b{color:var(--ink)}
+.board-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.banner{font-family:var(--display);font-size:19px;font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:30px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--body);font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--muted)}
+.pill.win{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+#board{width:100%;height:auto;display:block;border-radius:10px;touch-action:manipulation}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.turn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.turn .who{font-size:26px;line-height:1}
+.turn .txt{display:flex;flex-direction:column}
+.turn .txt b{font-family:var(--display);font-size:16px}
+.turn .txt span{font-size:12.5px;color:var(--muted)}
+.dice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dice.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.die-btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border-radius:12px;position:relative}
+.die-btn.best{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.die-btn.best::after{content:"best";position:absolute;top:4px;right:6px;font-size:10px;font-weight:700;color:var(--gold);letter-spacing:.04em;text-transform:uppercase}
+.face{width:40px;height:40px;border-radius:9px;background:var(--panel);border:2px solid var(--ink);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:4px}
+.face i{width:7px;height:7px;border-radius:50%;background:var(--ink);place-self:center;visibility:hidden}
+.face i.on{visibility:visible}
+.die-cap{font-size:12px;font-weight:600;color:var(--muted);font-family:var(--mono)}
+.die-cap.up{color:var(--ladder)} .die-cap.down{color:var(--snake)} .die-cap.goal{color:var(--accent)}
+.watch-ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.watch-ctrl label{flex:1 1 120px;display:flex;flex-direction:column;font-size:12px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{background:var(--soft);border-radius:10px;padding:8px 10px;border:1px solid var(--line)}
+.stat small{display:block;color:var(--muted);font-size:11.5px}
+.stat b{font-family:var(--mono);font-size:16px;white-space:nowrap}
+.log{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.log li{padding:5px 8px;border-radius:8px;background:var(--soft)}
+.log li .k-ladder{color:var(--ladder);font-weight:600} .log li .k-snake{color:var(--snake);font-weight:600} .log li .k-invalid{color:var(--muted);font-style:italic} .log li .k-goal{color:var(--accent);font-weight:700}
+.tabs{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);min-width:0}
+.tablist{display:flex;gap:4px;padding:8px 8px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tablist button{border:none;background:none;border-radius:10px 10px 0 0;padding:10px 14px;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+.tablist button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabpanel{padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.tabgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.tabgrid{grid-template-columns:minmax(0,1fr)}}
+canvas{width:100%;display:block;border-radius:10px;background:var(--soft);border:1px solid var(--line)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono);font-weight:500}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+td.num{font-family:var(--mono)}
+.mbar{height:10px;border-radius:5px;background:var(--accent);display:inline-block;vertical-align:middle}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+.note{color:var(--muted);font-size:13px;max-width:80ch}
+.prose{max-width:78ch;display:flex;flex-direction:column;gap:10px}
+.prose h3{font-family:var(--display);font-weight:600;font-size:17px;margin:6px 0 0}
+.prose p,.prose ul{margin:0}
+.callout{background:var(--accent-soft);border-radius:12px;padding:12px 14px}
+.empty{color:var(--muted);padding:18px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;max-width:calc(100% - 32px)}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div>
+      <h1><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="var(--accent)"/><circle cx="13" cy="13" r="3.4" fill="var(--accent-ink)"/><circle cx="27" cy="13" r="3.4" fill="var(--accent-ink)"/><circle cx="20" cy="20" r="3.4" fill="var(--accent-ink)"/><circle cx="13" cy="27" r="3.4" fill="var(--accent-ink)"/><circle cx="27" cy="27" r="3.4" fill="var(--accent-ink)"/></svg>Smart Dice Board</h1>
+      <p class="tagline">Snakes and ladders where you choose the roll. Play on any board, race an AI, or watch five reinforcement-learning agents learn the game right here in your browser.</p>
+    </div>
+    <div class="credit">Ahmed Ashraf · Reinforcement Learning course project</div>
+  </header>
+
+  <main class="layout">
+    <!-- ================= Settings ================= -->
+    <aside class="panel" aria-label="Game settings">
+      <div class="group">
+        <div class="group-title">Board</div>
+        <label class="field">Preset
+          <select id="preset">
+            <option value="exp1">Small · 30 squares (Experiment 1)</option>
+            <option value="exp2" selected>Medium · 50 squares (Experiment 2)</option>
+            <option value="exp3">Large · 100 squares (Experiment 3)</option>
+            <option value="custom">Custom board</option>
+          </select>
+        </label>
+        <div class="field"><div class="range-head"><label for="squares">Squares</label><output id="squaresOut">50</output></div><input type="range" id="squares" min="20" max="200" step="5" value="50"></div>
+        <div class="field"><div class="range-head"><label for="snakes">Snakes</label><output id="snakesOut">5</output></div><input type="range" id="snakes" min="0" max="6" value="5"></div>
+        <div class="field"><div class="range-head"><label for="ladders">Ladders</label><output id="laddersOut">5</output></div><input type="range" id="ladders" min="0" max="6" value="5"></div>
+        <div class="row"><label class="field" style="flex:1">Board seed<input type="number" id="seed" value="7" min="0" step="1"></label><button class="btn-icon" id="randBoard" title="New random board" aria-label="New random board" style="align-self:flex-end">🎲</button></div>
+      </div>
+      <div class="group">
+        <div class="group-title">Game</div>
+        <label class="field">Dice rule
+          <select id="rule">
+            <option value="classic">Classic: you choose the roll (1–6)</option>
+            <option value="lucky">Lucky dice: two random rolls, pick one</option>
+          </select>
+        </label>
+        <label class="field">Mode
+          <select id="mode">
+            <option value="free">Free play (solo)</option>
+            <option value="race">Race against the AI</option>
+            <option value="watch">Watch the AI play</option>
+          </select>
+        </label>
+        <label class="field">AI model
+          <select id="model"></select>
+        </label>
+        <label class="field" id="qualityField">Training effort
+          <select id="quality">
+            <option value="0.5">Fast (half budget)</option>
+            <option value="1" selected>Balanced (notebook GUI budget)</option>
+            <option value="2">Thorough (double budget)</option>
+          </select>
+        </label>
+        <label class="field" id="rewardField">Reward used for training
+          <select id="reward">
+            <option value="min" selected>Fewest rolls (used in the project)</option>
+            <option value="brief">Assignment brief: ladder +20, snake −20</option>
+          </select>
+        </label>
+      </div>
+      <button class="btn-primary" id="start">Start game</button>
+      <div class="progress" id="progressBox" hidden>
+        <div class="bar"><i id="progressBar"></i></div>
+        <div class="row" style="justify-content:space-between"><span class="status" id="progressText"></span><button id="cancel" style="padding:4px 10px">Cancel</button></div>
+      </div>
+      <div class="status" id="status"></div>
+      <div class="group">
+        <div class="group-title">Display</div>
+        <label class="check"><input type="checkbox" id="optAnim" checked> Animate moves</label>
+        <label class="check"><input type="checkbox" id="optTrail" checked> Show trails</label>
+        <label class="check"><input type="checkbox" id="optRoute"> Show the optimal route (BFS)</label>
+        <label class="check"><input type="checkbox" id="optPolicy"> Show the model's roll on every square</label>
+        <label class="check"><input type="checkbox" id="optStrict"> Strict rules: overshooting wastes the turn</label>
+      </div>
+    </aside>
+
+    <!-- ================= Board ================= -->
+    <section class="board-card" aria-label="Board">
+      <div class="banner" id="banner"></div>
+      <svg id="board" role="img" aria-label="Game board"></svg>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--ladder)"></i>Ladder (up)</span>
+        <span><i class="sw" style="background:var(--snake)"></i>Snake (down)</span>
+        <span><i class="sw" style="background:var(--you)"></i>You 😎</span>
+        <span><i class="sw" style="background:var(--ai)"></i>AI 🤖</span>
+        <span id="legendPolicy" hidden><i class="sw" style="background:var(--good)"></i>model's roll is optimal <i class="sw" style="background:var(--bad)"></i>not optimal</span>
+      </div>
+    </section>
+
+    <!-- ================= Play panel ================= -->
+    <aside class="panel play" aria-label="Play">
+      <div class="turn" id="turn"><div class="who">🎲</div><div class="txt"><b>Press Start</b><span>Pick a board and a mode first</span></div></div>
+      <div id="diceArea" class="group">
+        <div class="group-title" id="diceTitle">Choose your roll</div>
+        <div class="dice" id="dice"></div>
+        <div class="row"><button id="hint" style="flex:1">💡 Hint</button><button id="restart" style="flex:1">↺ Restart</button></div>
+        <div class="status" id="hintText"></div>
+      </div>
+      <div class="group" id="watchArea" hidden>
+        <div class="group-title">AI controls</div>
+        <div class="watch-ctrl">
+          <button id="playPause" style="min-width:92px">▶ Play</button>
+          <button id="step">⏭ Step</button>
+          <label>Speed<input type="range" id="speed" min="0" max="100" value="55"></label>
+        </div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="group">
+        <div class="group-title">Move log</div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ================= Tabs ================= -->
+  <section class="tabs">
+    <div class="tablist" role="tablist">
+      <button role="tab" id="tab-train" aria-selected="true" aria-controls="panel-train">📈 Training</button>
+      <button role="tab" id="tab-arena" aria-selected="false" aria-controls="panel-arena">🏟️ Model arena</button>
+      <button role="tab" id="tab-scores" aria-selected="false" aria-controls="panel-scores">🏆 Scoreboard</button>
+      <button role="tab" id="tab-rules" aria-selected="false" aria-controls="panel-rules">📘 How it works</button>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="panel-train" aria-labelledby="tab-train">
+      <div class="tabgrid">
+        <div class="group">
+          <div class="group-title">Learning curves on this board · moves per training game (rolling average of 50, log scale)</div>
+          <canvas id="curve" height="300"></canvas>
+          <div class="legend" id="curveLegend"></div>
+        </div>
+        <div class="group">
+          <div class="group-title" id="agentTitle">Selected model</div>
+          <dl class="kv" id="agentInfo"></dl>
+          <p class="note" id="agentNote"></p>
+        </div>
+      </div>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="panel-arena" aria-labelledby="tab-arena" hidden>
+      <div class="row" style="flex-wrap:wrap;gap:10px">
+        <button class="btn-primary" id="arenaRun" style="font-size:15px">Train and compare all 5 models</button>
+        <span class="note">Uses the current board, training effort and reward. Models you already trained are reused.</span>
+      </div>
+      <div class="table-wrap" id="arenaTable"><div class="empty">Run the arena to see Q-Learning, SARSA, DQN, PPO and A2C side by side on this board.</div></div>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="panel-scores" aria-labelledby="tab-scores" hidden>
+      <div class="table-wrap" id="scoreTable"></div>
+      <div class="row"><button id="clearScores">Clear scoreboard</button><span class="note">Scores are saved in this browser only.</span></div>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="panel-rules" aria-labelledby="tab-rules" hidden>
+      <div class="prose">
+        <h3>The game</h3>
+        <p>You start on square 1 and need to reach the last square. In the <b>classic</b> rule you choose the dice value yourself. Landing on the bottom of a ladder lifts you up; landing on a snake's head drops you down. A roll that would go past the last square is not allowed (or, with strict rules, wastes the turn).</p>
+        <h3>Why it is a reinforcement-learning problem</h3>
+        <ul>
+          <li><b>State:</b> the square you are on.</li>
+          <li><b>Action:</b> the dice value, 1 to 6.</li>
+          <li><b>Reward:</b> −1 for every roll, −10 for an overshoot, +100 for reaching the goal. Fewer rolls means more reward.</li>
+          <li><b>Goal of the agent:</b> learn, by trial and error only, which roll to choose on every square.</li>
+        </ul>
+        <p>The <b>BFS optimal</b> model is not an AI: it searches every possibility to find the true minimum number of rolls. It is the yardstick for the learning agents, who never see it.</p>
+        <h3>The five agents</h3>
+        <ul>
+          <li><b>Q-Learning</b> and <b>SARSA</b> keep a table with a score for every square and roll. Q-Learning learns from the best next move, SARSA from the move it actually makes.</li>
+          <li><b>DQN</b> replaces the table with a neural network and learns from a memory of past moves.</li>
+          <li><b>PPO</b> and <b>A2C</b> learn a policy (how likely each roll is) plus a critic that judges positions. PPO limits how much the policy may change per update.</li>
+        </ul>
+        <div class="callout"><b>The reward trap from the project.</b> With the assignment's rewards (ladder +20, snake −20), some boards contain a loop of ladders and snakes that pays more than winning. An agent trained on that reward may circle forever instead of finishing. Switch <i>Reward used for training</i> to the brief's version and watch for it.</div>
+        <h3>Lucky dice</h3>
+        <p>The game rolls two dice and you pick one. Nothing is certain any more, so the yardstick becomes the <b>expected</b> number of rolls under the best strategy, computed with value iteration.</p>
+        <p class="note">The agents on this page train live in your browser. Q-Learning and SARSA follow the notebook exactly; DQN, PPO and A2C are JavaScript re-implementations using the notebook's Stable-Baselines3 settings (64×64 networks, same learning rates and budgets). Results can differ a little from the notebook because the random numbers differ.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ======================================================================
+   Utilities
+   ====================================================================== */
+const $ = s => document.querySelector(s);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ======================================================================
+   Game core (ported from the notebook)
+   ====================================================================== */
+const REWARDS = {
+  min:   {goal:100, ladder:-1, normal:-1, snake:-1,  invalid:-10},   // CORE_REWARDS (min-rolls)
+  brief: {goal:100, ladder:20, normal:-1, snake:-20, invalid:-10},   // DEFAULT_REWARDS (the brief)
+};
+function nextSquare(pos, d, n, jumps){
+  const t = pos + d;
+  if (t > n) return [pos, "invalid"];
+  if (jumps[t] !== undefined){ const nw = jumps[t]; return [nw, nw > t ? "ladder" : "snake"]; }
+  return [t, t === n ? "goal" : "normal"];
+}
+function optimalValues(n, jumps){
+  const V = new Array(n + 1).fill(Infinity); V[n] = 0;
+  for (let it = 0; it < n + 5; it++){
+    let changed = false;
+    for (let s = n - 1; s >= 1; s--){
+      let best = Infinity;
+      for (let d = 1; d <= 6; d++){ const [nw, k] = nextSquare(s, d, n, jumps); if (k !== "invalid") best = Math.min(best, 1 + V[nw]); }
+      if (best < V[s]){ V[s] = best; changed = true; }
+    }
+    if (!changed) break;
+  }
+  return V;
+}
+function optimalPolicy(n, jumps, V){
+  const pol = {};
+  for (let s = 1; s < n; s++){
+    const acts = [];
+    for (let d = 1; d <= 6; d++){ const [nw, k] = nextSquare(s, d, n, jumps); if (k !== "invalid" && 1 + V[nw] === V[s]) acts.push(d); }
+    pol[s] = acts;
+  }
+  return pol;
+}
+function luckyValues(n, jumps){
+  // expected rolls with "two random rolls, pick one" under the best strategy (value iteration)
+  const V = new Float64Array(n + 1); V[n] = 0;
+  const nx = (s, d) => nextSquare(s, d, n, jumps)[0];
+  for (let s = 1; s < n; s++) V[s] = n;
+  for (let it = 0; it < 5000; it++){
+    let diff = 0;
+    for (let s = n - 1; s >= 1; s--){
+      let tot = 0;
+      for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) tot += Math.min(V[nx(s, a)], V[nx(s, b)]);
+      const v = 1 + tot / 36; diff = Math.max(diff, Math.abs(v - V[s])); V[s] = v;
+    }
+    if (diff < 1e-9) break;
+  }
+  return V;
+}
+function generateBoard(n, ns, nl, seed){
+  const rng = mulberry32(seed * 2654435761 + 97);
+  const minJump = 5, maxLadder = Math.max(minJump + 2, Math.floor(n / 4));
+  for (let tries = 0; tries < 2000; tries++){
+    const free = new Set(); for (let s = 2; s < n; s++) free.add(s);
+    const take = () => { const arr = [...free]; return arr[(rng() * arr.length) | 0]; };
+    const snakes = {}, ladders = {}; let ok = true;
+    for (let i = 0; i < nl && ok; i++){
+      let placed = false;
+      for (let k = 0; k < 200; k++){ let a = take(), b = take(); if (a > b) [a, b] = [b, a];
+        if (a !== b && b - a >= minJump && b - a <= maxLadder){ ladders[a] = b; free.delete(a); free.delete(b); placed = true; break; } }
+      if (!placed) ok = false;
+    }
+    for (let i = 0; i < ns && ok; i++){
+      let placed = false;
+      for (let k = 0; k < 200; k++){ let a = take(), b = take(); if (a > b) [a, b] = [b, a];
+        if (a !== b && b - a >= minJump){ snakes[b] = a; free.delete(a); free.delete(b); placed = true; break; } }
+      if (!placed) ok = false;
+    }
+    if (!ok) continue;
+    const V = optimalValues(n, {...snakes, ...ladders});
+    if (isFinite(V[1])) return {snakes, ladders};
+  }
+  return null;
+}
+const PRESETS = {   // the exact boards from the notebook's experiments
+  exp1: {n:30,  ns:3, nl:3, seed:7, label:"Experiment 1 · 30 squares", snakes:{13:5, 29:8, 25:6}, ladders:{14:19, 21:26, 18:24}},
+  exp2: {n:50,  ns:5, nl:5, seed:7, label:"Experiment 2 · 50 squares", snakes:{36:26, 29:23, 45:32, 28:15, 25:6}, ladders:{35:44, 18:24, 33:41, 34:42, 5:11}},
+  exp3: {n:100, ns:8, nl:8, seed:7, label:"Experiment 3 · 100 squares", snakes:{72:27, 95:6, 85:59, 75:48, 55:49, 45:33, 76:8, 71:4}, ladders:{7:25, 2:23, 34:52, 57:68, 91:96, 19:40, 88:97, 22:43}},
+};
+function makeBoard(n, snakes, ladders, label){
+  const jumps = {...snakes, ...ladders};
+  const V = optimalValues(n, jumps);
+  const opt = optimalPolicy(n, jumps, V);
+  const route = [1]; let p = 1, guard = 0;
+  while (p !== n && guard++ < 4 * n){ const d = opt[p][0]; const t = p + d; route.push(t); const [nw] = nextSquare(p, d, n, jumps); if (nw !== t) route.push(nw); p = nw; }
+  return {n, snakes, ladders, jumps, V, opt, route, optMoves: V[1], label,
+          key: n + "|" + JSON.stringify(snakes) + "|" + JSON.stringify(ladders), lucky: null};
+}
+function getLucky(b){ if (!b.lucky) b.lucky = luckyValues(b.n, b.jumps); return b.lucky; }
+
+class Env {
+  constructor(b, rw){ this.n = b.n; this.j = b.jumps; this.r = rw; this.max = 4 * b.n; this.pos = 1; this.t = 0; }
+  reset(){ this.pos = 1; this.t = 0; return 0; }
+  step(a){
+    this.t++;
+    const [nw, k] = nextSquare(this.pos, a + 1, this.n, this.j);
+    this.pos = nw;
+    const term = nw === this.n, trunc = !term && this.t >= this.max;
+    return {s: nw - 1, r: this.r[k], term, trunc, kind: k};
+  }
+}
+
+/* ======================================================================
+   Agents
+   ====================================================================== */
+const MODELS = {
+  classic: [["BFS", "BFS optimal (exact, no training)"], ["Q-Learning", "Q-Learning"], ["SARSA", "SARSA"],
+            ["DQN", "DQN (deep Q-network)"], ["PPO", "PPO (proximal policy optimization)"], ["A2C", "A2C (advantage actor-critic)"], ["Random", "Random policy"]],
+  lucky:   [["pick2-opt", "Optimal (value iteration)"], ["pick2-greedy", "Greedy: highest square"], ["pick2-random", "Random pick"]],
+};
+const TRAINABLE = ["Q-Learning", "SARSA", "DQN", "PPO", "A2C"];
+const MODEL_COLORS = {"Q-Learning":"#2F6FB0", "SARSA":"#E07B28", "DQN":"#2E9D5B", "PPO":"#D64545", "A2C":"#8A5CC2"};
+
+// ---------- tabular (exact port of train_tabular) ----------
+function* trainTabular(algo, b, rw, episodes, seed, live = {}){
+  const rng = mulberry32(seed), n = b.n, Q = new Float64Array(n * 6), env = new Env(b, rw);
+  const hist = live.hist = {len: [], succ: [], ret: []};
+  const pick = (s, eps) => {
+    if (rng() < eps) return (rng() * 6) | 0;
+    let m = -Infinity; for (let a = 0; a < 6; a++) m = Math.max(m, Q[s * 6 + a]);
+    const ties = []; for (let a = 0; a < 6; a++) if (Q[s * 6 + a] === m) ties.push(a);
+    return ties[(rng() * ties.length) | 0];
+  };
+  for (let ep = 0; ep < episodes; ep++){
+    const eps = Math.max(0.05, 1 - 0.95 * ep / (0.6 * episodes));
+    let s = env.reset(), a = pick(s, eps), R = 0, L = 0, done = false, term = false;
+    while (!done){
+      const o = env.step(a), a2 = pick(o.s, eps);
+      let target;
+      if (o.term) target = o.r;
+      else if (algo === "Q-Learning"){ let m = -Infinity; for (let k = 0; k < 6; k++) m = Math.max(m, Q[o.s * 6 + k]); target = o.r + 0.99 * m; }
+      else target = o.r + 0.99 * Q[o.s * 6 + a2];
+      Q[s * 6 + a] += 0.1 * (target - Q[s * 6 + a]);
+      s = o.s; a = a2; R += o.r; L++; done = o.term || o.trunc; term = o.term;
+    }
+    hist.len.push(L); hist.succ.push(term ? 1 : 0); hist.ret.push(R);
+    if (ep % 25 === 0) yield ep / episodes;
+  }
+  const actions = new Int32Array(n);
+  for (let s = 0; s < n; s++){ let best = 0; for (let a = 1; a < 6; a++) if (Q[s * 6 + a] > Q[s * 6 + best]) best = a; actions[s] = best; }
+  return {actions, hist};
+}
+
+// ---------- tiny 64x64 MLP with one-hot input ----------
+class MLP {
+  constructor(nIn, nOut, act, rng, outGain){
+    const H = 64; this.nIn = nIn; this.nOut = nOut; this.H = H; this.relu = act === "relu";
+    const randn = () => { let u = 0; while (!u) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); };
+    const g1 = Math.SQRT2 / Math.sqrt(Math.max(nIn, H)), g2 = Math.SQRT2 / Math.sqrt(H), g3 = outGain / Math.sqrt(H);
+    this.W1 = new Float64Array(nIn * H).map(() => randn() * g1); this.b1 = new Float64Array(H);
+    this.W2 = new Float64Array(H * H).map(() => randn() * g2);   this.b2 = new Float64Array(H);
+    this.W3 = new Float64Array(H * nOut).map(() => randn() * g3); this.b3 = new Float64Array(nOut);
+    this.keys = ["W1", "b1", "W2", "b2", "W3", "b3"];
+    this.a1 = new Float64Array(H); this.h1 = new Float64Array(H); this.a2 = new Float64Array(H); this.h2 = new Float64Array(H);
+    this.out = new Float64Array(nOut); this.dh2 = new Float64Array(H); this.da2 = new Float64Array(H); this.da1 = new Float64Array(H);
+  }
+  act(x){ return this.relu ? (x > 0 ? x : 0) : Math.tanh(x); }
+  dact(a, h){ return this.relu ? (a > 0 ? 1 : 0) : 1 - h * h; }
+  forward(s){
+    const H = this.H, nO = this.nOut, {W1, b1, W2, b2, W3, b3, a1, h1, a2, h2, out} = this;
+    const off = s * H;
+    for (let j = 0; j < H; j++){ a1[j] = W1[off + j] + b1[j]; h1[j] = this.act(a1[j]); }
+    for (let k = 0; k < H; k++) a2[k] = b2[k];
+    for (let j = 0; j < H; j++){ const h = h1[j], row = j * H; for (let k = 0; k < H; k++) a2[k] += h * W2[row + k]; }
+    for (let k = 0; k < H; k++) h2[k] = this.act(a2[k]);
+    for (let o = 0; o < nO; o++) out[o] = b3[o];
+    for (let k = 0; k < H; k++){ const h = h2[k], row = k * nO; for (let o = 0; o < nO; o++) out[o] += h * W3[row + o]; }
+    return out;
+  }
+  backward(s, dOut, G){   // uses the cache from the last forward(s)
+    const H = this.H, nO = this.nOut, {W2, W3, a1, h1, a2, h2, dh2, da2, da1} = this;
+    for (let k = 0; k < H; k++){ let acc = 0; const row = k * nO;
+      for (let o = 0; o < nO; o++){ acc += dOut[o] * W3[row + o]; G.W3[row + o] += h2[k] * dOut[o]; }
+      dh2[k] = acc; }
+    for (let o = 0; o < nO; o++) G.b3[o] += dOut[o];
+    for (let k = 0; k < H; k++){ da2[k] = dh2[k] * this.dact(a2[k], h2[k]); G.b2[k] += da2[k]; }
+    for (let j = 0; j < H; j++){ const row = j * H, h = h1[j]; let acc = 0;
+      for (let k = 0; k < H; k++){ G.W2[row + k] += h * da2[k]; acc += da2[k] * W2[row + k]; }
+      da1[j] = acc * this.dact(a1[j], h1[j]); }
+    const off = s * H;
+    for (let j = 0; j < H; j++){ G.W1[off + j] += da1[j]; G.b1[j] += da1[j]; }
+  }
+  zeros(){ const G = {}; for (const k of this.keys) G[k] = new Float64Array(this[k].length); return G; }
+  copyFrom(o){ for (const k of this.keys) this[k].set(o[k]); }
+}
+class Optim {
+  constructor(net, lr, kind){ this.net = net; this.lr = lr; this.kind = kind; this.t = 0; this.m = net.zeros(); this.v = net.zeros(); }
+  step(G, maxNorm){
+    let sq = 0; for (const k of this.net.keys){ const g = G[k]; for (let i = 0; i < g.length; i++) sq += g[i] * g[i]; }
+    const norm = Math.sqrt(sq), sc = norm > maxNorm ? maxNorm / (norm + 1e-6) : 1;
+    this.t++;
+    if (this.kind === "adam"){
+      const b1 = 0.9, b2 = 0.999, eps = 1e-5, lrt = this.lr * Math.sqrt(1 - Math.pow(b2, this.t)) / (1 - Math.pow(b1, this.t));
+      for (const k of this.net.keys){ const p = this.net[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++){ const gi = g[i] * sc; if (gi === 0 && m[i] === 0) continue;
+          m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi; p[i] -= lrt * m[i] / (Math.sqrt(v[i]) + eps); g[i] = 0; } }
+    } else {      // RMSprop, as in Stable-Baselines3's A2C
+      const al = 0.99, eps = 1e-5;
+      for (const k of this.net.keys){ const p = this.net[k], g = G[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++){ const gi = g[i] * sc; if (gi === 0 && v[i] === 0) continue;
+          v[i] = al * v[i] + (1 - al) * gi * gi; p[i] -= this.lr * gi / (Math.sqrt(v[i]) + eps); g[i] = 0; } }
+    }
+  }
+}
+function argmax(arr, len){ let b = 0; for (let i = 1; i < len; i++) if (arr[i] > arr[b]) b = i; return b; }
+
+// ---------- DQN (Stable-Baselines3 settings from the notebook) ----------
+function* trainDQN(b, rw, total, seed, live = {}){
+  const rng = mulberry32(seed), n = b.n, env = new Env(b, rw);
+  const q = new MLP(n, 6, "relu", rng, 1), tgt = new MLP(n, 6, "relu", rng, 1); tgt.copyFrom(q);
+  const G = q.zeros(), opt = new Optim(q, 1e-3, "adam");
+  const cap = Math.min(50000, total), S = new Int32Array(cap), A = new Int8Array(cap), R = new Float64Array(cap), S2 = new Int32Array(cap), D = new Uint8Array(cap);
+  let ptr = 0, size = 0;
+  const learnStarts = Math.min(1000, Math.floor(total * 0.1)), dOut = new Float64Array(6), hist = live.hist = {len: [], succ: [], ret: []};
+  let s = env.reset(), epR = 0, epL = 0;
+  for (let t = 0; t < total; t++){
+    const eps = Math.max(0.05, 1 - 0.95 * t / (0.4 * total));
+    const a = (t < learnStarts || rng() < eps) ? (rng() * 6) | 0 : argmax(q.forward(s), 6);
+    const o = env.step(a);
+    S[ptr] = s; A[ptr] = a; R[ptr] = o.r; S2[ptr] = o.s; D[ptr] = o.term ? 1 : 0; ptr = (ptr + 1) % cap; size = Math.min(size + 1, cap);
+    epR += o.r; epL++;
+    if (o.term || o.trunc){ hist.len.push(epL); hist.succ.push(o.term ? 1 : 0); hist.ret.push(epR); epR = 0; epL = 0; s = env.reset(); } else s = o.s;
+    if (t >= learnStarts && t % 4 === 0){
+      for (let i = 0; i < 64; i++){
+        const j = (rng() * size) | 0;
+        let y = R[j];
+        if (!D[j]){ const qt = tgt.forward(S2[j]); let m = qt[0]; for (let k = 1; k < 6; k++) if (qt[k] > m) m = qt[k]; y += 0.99 * m; }
+        const qv = q.forward(S[j]); const d = qv[A[j]] - y;
+        dOut.fill(0); dOut[A[j]] = clamp(d, -1, 1) / 64;     // Huber loss gradient
+        q.backward(S[j], dOut, G);
+      }
+      opt.step(G, 10);
+    }
+    if (t % 500 === 0) tgt.copyFrom(q);
+    if (t % 200 === 0) yield t / total;
+  }
+  const actions = new Int32Array(n); for (let st = 0; st < n; st++) actions[st] = argmax(q.forward(st), 6);
+  return {actions, hist};
+}
+
+// ---------- PPO and A2C (actor + critic, Stable-Baselines3 settings from the notebook) ----------
+function* trainPG(kind, b, rw, total, seed, live = {}){
+  const rng = mulberry32(seed), n = b.n, env = new Env(b, rw), isPPO = kind === "PPO";
+  const nSteps = isPPO ? 256 : 16, lam = isPPO ? 0.95 : 1.0, gamma = 0.99, entC = 0.01, lr = 1e-3;
+  const pi = new MLP(n, 6, "tanh", rng, 0.01), vf = new MLP(n, 1, "tanh", rng, 1);
+  const Gp = pi.zeros(), Gv = vf.zeros(), op = new Optim(pi, lr, isPPO ? "adam" : "rms"), ov = new Optim(vf, lr, isPPO ? "adam" : "rms");
+  const S = new Int32Array(nSteps), A = new Int8Array(nSteps), LP = new Float64Array(nSteps), V = new Float64Array(nSteps), R = new Float64Array(nSteps), D = new Uint8Array(nSteps);
+  const adv = new Float64Array(nSteps), ret = new Float64Array(nSteps), probs = new Float64Array(6), dz = new Float64Array(6), dv = new Float64Array(1);
+  const rms = {mean: 0, var: 1, count: 1e-4}; let disc = 0;            // VecNormalize(norm_reward=True)
+  const hist = live.hist = {len: [], succ: [], ret: []}; let s = env.reset(), epR = 0, epL = 0, steps = 0;
+  const softmax = lg => { let m = lg[0]; for (let i = 1; i < 6; i++) m = Math.max(m, lg[i]); let z = 0;
+    for (let i = 0; i < 6; i++){ probs[i] = Math.exp(lg[i] - m); z += probs[i]; } for (let i = 0; i < 6; i++) probs[i] /= z; };
+  const idx = Array.from({length: nSteps}, (_, i) => i);
+  while (steps < total){
+    for (let k = 0; k < nSteps; k++){
+      softmax(pi.forward(s));
+      let u = rng(), a = 5; for (let i = 0; i < 6; i++){ u -= probs[i]; if (u <= 0){ a = i; break; } }
+      const lp = Math.log(probs[a] + 1e-12), v = vf.forward(s)[0];
+      const o = env.step(a); steps++; epR += o.r; epL++;
+      disc = disc * gamma + o.r;
+      { const delta = disc - rms.mean, tot = rms.count + 1; rms.mean += delta / tot;
+        rms.var = (rms.var * rms.count + delta * delta * rms.count / tot) / tot; rms.count = tot; }
+      let rn = clamp(o.r / Math.sqrt(rms.var + 1e-8), -10, 10);
+      const done = o.term || o.trunc;
+      if (o.trunc) rn += gamma * vf.forward(o.s)[0];                   // bootstrap on time-limit truncation
+      S[k] = s; A[k] = a; LP[k] = lp; V[k] = v; R[k] = rn; D[k] = done ? 1 : 0;
+      if (done){ hist.len.push(epL); hist.succ.push(o.term ? 1 : 0); hist.ret.push(epR); epR = 0; epL = 0; disc = 0; s = env.reset(); } else s = o.s;
+    }
+    const lastV = vf.forward(s)[0]; let g = 0;
+    for (let k = nSteps - 1; k >= 0; k--){
+      const nv = k === nSteps - 1 ? lastV : V[k + 1], nnt = 1 - D[k];
+      const delta = R[k] + gamma * nv * nnt - V[k]; g = delta + gamma * lam * nnt * g; adv[k] = g; ret[k] = g + V[k];
+    }
+    const epochs = isPPO ? 10 : 1, bs = isPPO ? 64 : nSteps;
+    for (let ep = 0; ep < epochs; ep++){
+      if (isPPO) for (let i = nSteps - 1; i > 0; i--){ const j = (rng() * (i + 1)) | 0; [idx[i], idx[j]] = [idx[j], idx[i]]; }
+      for (let st = 0; st < nSteps; st += bs){
+        let mu = 0, sd = 1;
+        if (isPPO){ let s1 = 0, s2 = 0; for (let q = st; q < st + bs; q++){ s1 += adv[idx[q]]; } mu = s1 / bs;
+          for (let q = st; q < st + bs; q++){ const d = adv[idx[q]] - mu; s2 += d * d; } sd = Math.sqrt(s2 / (bs - 1)) + 1e-8; }
+        for (let q = st; q < st + bs; q++){
+          const i = idx[q], An = (adv[i] - mu) / sd;
+          softmax(pi.forward(S[i]));
+          const logp = Math.log(probs[A[i]] + 1e-12);
+          let gs;
+          if (isPPO){ const ratio = Math.exp(logp - LP[i]), cr = clamp(ratio, 0.8, 1.2); gs = (ratio * An <= cr * An) ? -ratio * An : 0; }
+          else gs = -An;
+          let H = 0; for (let j = 0; j < 6; j++) H -= probs[j] * Math.log(probs[j] + 1e-12);
+          for (let j = 0; j < 6; j++) dz[j] = (gs * ((j === A[i] ? 1 : 0) - probs[j]) + entC * probs[j] * (Math.log(probs[j] + 1e-12) + H)) / bs;
+          pi.backward(S[i], dz, Gp);
+          const vv = vf.forward(S[i])[0]; dv[0] = (vv - ret[i]) / bs; vf.backward(S[i], dv, Gv);
+        }
+        op.step(Gp, 0.5); ov.step(Gv, 0.5);
+        yield Math.min(1, steps / total);
+      }
+    }
+  }
+  const actions = new Int32Array(n); for (let st = 0; st < n; st++) actions[st] = argmax(pi.forward(st), 6);
+  return {actions, hist};
+}
+
+// ---------- evaluation helpers (as in the notebook) ----------
+function greedyGame(b, actions){
+  let pos = 1, moves = 0; const path = [1], seen = new Map();
+  while (pos !== b.n && moves < 4 * b.n){
+    const key = pos; seen.set(key, (seen.get(key) || 0) + 1);
+    if (seen.get(key) > 1) return {success: false, moves, path, loop: pos};
+    const [nw] = nextSquare(pos, actions[pos - 1] + 1, b.n, b.jumps); pos = nw; moves++; path.push(pos);
+  }
+  return {success: pos === b.n, moves, path, loop: null};
+}
+function policyOptimality(b, actions){
+  let good = 0, tot = 0;
+  for (let s = 1; s < b.n; s++) if (isFinite(b.V[s]) && !(s in b.jumps)){ tot++; if (b.opt[s].includes(actions[s - 1] + 1)) good++; }
+  return 100 * good / Math.max(1, tot);
+}
+function convergenceEpisode(hist, optMoves, w = 100){
+  let ss = 0, sl = 0;
+  for (let i = 0; i < hist.len.length; i++){
+    ss += hist.succ[i]; sl += hist.len[i];
+    if (i >= w){ ss -= hist.succ[i - w]; sl -= hist.len[i - w]; }
+    if (i >= w - 1 && ss / w >= 0.95 && sl / w <= 1.5 * optMoves) return i + 1;
+  }
+  return null;
+}
+const CACHE = new Map();      // (board, algo, quality, reward) -> agent
+function agentKey(b, name, q, rw){ return [b.key, name, q, rw].join("§"); }
+function budgetFor(name, n, mult){
+  return (name === "Q-Learning" || name === "SARSA") ? {total: Math.max(1000, Math.round(150 * n * mult)), unit: "games"}
+                                                     : {total: Math.max(6000, Math.round(1200 * n * mult)), unit: "steps"};
+}
+let cancelToken = null;
+async function trainAgent(b, name, mult, rw, onProgress){
+  const key = agentKey(b, name, mult, rw);
+  if (CACHE.has(key)) return CACHE.get(key);
+  const {total, unit} = budgetFor(name, b.n, mult), seed = 42, live = {name, live: true, boardKey: b.key, reward: rw, mult, hist: {len: []}};
+  const gen = name === "DQN" ? trainDQN(b, REWARDS[rw], total, seed, live)
+            : (name === "PPO" || name === "A2C") ? trainPG(name, b, REWARDS[rw], total, seed, live)
+            : trainTabular(name, b, REWARDS[rw], total, seed, live);
+  const t0 = performance.now(), token = cancelToken = {cancel: false};
+  let res;
+  for (;;){
+    const ts = performance.now();
+    do { res = gen.next(); } while (!res.done && performance.now() - ts < 30);
+    if (res.done) break;
+    if (token.cancel) throw new Error("cancelled");
+    onProgress && onProgress(res.value, live);
+    await sleep(0);
+  }
+  const {actions, hist} = res.value, game = greedyGame(b, actions);
+  const agent = {name, actions, hist, time: (performance.now() - t0) / 1000, budget: `${total.toLocaleString()} ${unit}`, reward: rw, mult,
+                 game, optPct: policyOptimality(b, actions), converge: convergenceEpisode(hist, b.optMoves), boardKey: b.key};
+  CACHE.set(key, agent);
+  return agent;
+}
+
+/* ======================================================================
+   UI state
+   ====================================================================== */
+const ui = {
+  board: null, agent: null, cfg: null, players: [], turn: 0, over: false, busy: false, anim: null,
+  playing: false, playTimer: null, hint: null, preview: null, scores: [],
+};
+const HUMAN = {id: "you", emoji: "😎", color: "--you", name: "You"};
+const AI = {id: "ai", emoji: "🤖", color: "--ai", name: "AI"};
+
+function readCfg(){
+  return {
+    preset: $("#preset").value, n: +$("#squares").value, ns: +$("#snakes").value, nl: +$("#ladders").value, seed: Math.max(0, Math.floor(+$("#seed").value || 0)),
+    rule: $("#rule").value, mode: $("#mode").value, model: $("#model").value, quality: +$("#quality").value, reward: $("#reward").value,
+  };
+}
+function fillModels(){
+  const rule = $("#rule").value, cur = $("#model").value;
+  $("#model").innerHTML = MODELS[rule].map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+  if ([...$("#model").options].some(o => o.value === cur)) $("#model").value = cur;
+  else $("#model").value = rule === "classic" ? "Q-Learning" : "pick2-opt";
+  syncFieldVisibility();
+}
+function syncFieldVisibility(){
+  const trainable = TRAINABLE.includes($("#model").value);
+  $("#qualityField").hidden = !trainable; $("#rewardField").hidden = !trainable;
+}
+function syncRangeLimits(){
+  const n = +$("#squares").value, mx = Math.max(1, Math.floor((n - 2) / 8));
+  for (const id of ["snakes", "ladders"]){ const el = $("#" + id); el.max = mx; if (+el.value > mx) el.value = mx; $("#" + id + "Out").textContent = el.value; }
+  $("#squaresOut").textContent = n;
+}
+function applyPresetToControls(){
+  const p = PRESETS[$("#preset").value]; if (!p) return;
+  $("#squares").value = p.n; syncRangeLimits(); $("#snakes").value = p.ns; $("#ladders").value = p.nl; $("#seed").value = p.seed; syncRangeLimits();
+}
+function buildBoard(cfg){
+  if (PRESETS[cfg.preset]){ const p = PRESETS[cfg.preset]; return makeBoard(p.n, p.snakes, p.ladders, p.label); }
+  const g = generateBoard(cfg.n, cfg.ns, cfg.nl, cfg.seed);
+  if (!g) return null;
+  return makeBoard(cfg.n, g.snakes, g.ladders, `Custom · ${cfg.n} squares · seed ${cfg.seed}`);
+}
+
+/* ======================================================================
+   Board rendering (SVG)
+   ====================================================================== */
+const CELL = 60;
+function layoutFor(n){ const cols = n <= 25 ? 5 : n < 40 ? 6 : n <= 120 ? 10 : 15; return {cols, rows: Math.ceil(n / cols)}; }
+function centerOf(p, L){
+  const r = Math.floor((p - 1) / L.cols), c0 = (p - 1) % L.cols, c = r % 2 ? L.cols - 1 - c0 : c0;
+  return [(c + 0.5) * CELL, (L.rows - r - 0.5) * CELL];
+}
+function snakePath(x1, y1, x2, y2){
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
+  const waves = Math.max(1.5, len / (CELL * 1.6)), amp = CELL * 0.22, pts = [];
+  for (let i = 0; i <= 40; i++){ const t = i / 40, w = Math.sin(t * Math.PI * 2 * waves) * amp * Math.sin(Math.PI * Math.min(1, t * 1.15));
+    pts.push([x1 + dx * t + nx * w, y1 + dy * t + ny * w]); }
+  return "M" + pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+}
+const SNAKE_TONES = ["--snake", "#C2410C", "#7C3AED", "#BE123C", "#B45309", "#0E7490"];
+function renderStatic(){
+  const b = ui.board, L = layoutFor(b.n), W = L.cols * CELL, H = L.rows * CELL, out = [];
+  ui.layout = L;
+  const svg = $("#board"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  for (let p = 1; p <= b.n; p++){
+    const [x, y] = centerOf(p, L), r = Math.floor((p - 1) / L.cols), c = Math.round(x / CELL - 0.5);
+    let fill = (r + c) % 2 ? "var(--tile-b)" : "var(--tile-a)";
+    if (p === 1) fill = "var(--tile-start)"; else if (p === b.n) fill = "var(--tile-goal)";
+    else if (p in b.ladders) fill = "var(--tile-up)"; else if (p in b.snakes) fill = "var(--tile-down)";
+    out.push(`<rect x="${x - CELL / 2}" y="${y - CELL / 2}" width="${CELL}" height="${CELL}" fill="${fill}" stroke="var(--tile-line)" stroke-width="1"/>`);
+  }
+  // ladders
+  for (const [a, t] of Object.entries(b.ladders)){
+    const [x1, y1] = centerOf(+a, L), [x2, y2] = centerOf(t, L), dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), nx = -dy / len * CELL * 0.13, ny = dx / len * CELL * 0.13;
+    out.push(`<g stroke="var(--ladder)" stroke-linecap="round" opacity=".92"><line x1="${x1 + nx}" y1="${y1 + ny}" x2="${x2 + nx}" y2="${y2 + ny}" stroke-width="4.5"/><line x1="${x1 - nx}" y1="${y1 - ny}" x2="${x2 - nx}" y2="${y2 - ny}" stroke-width="4.5"/>`);
+    const rungs = Math.max(2, Math.floor(len / (CELL * 0.32)));
+    for (let i = 1; i < rungs; i++){ const t2 = i / rungs, cx = x1 + dx * t2, cy = y1 + dy * t2; out.push(`<line x1="${cx + nx}" y1="${cy + ny}" x2="${cx - nx}" y2="${cy - ny}" stroke-width="3"/>`); }
+    out.push(`</g>`);
+  }
+  // snakes
+  Object.entries(b.snakes).forEach(([h, t], i) => {
+    const [x1, y1] = centerOf(+h, L), [x2, y2] = centerOf(t, L), tone = SNAKE_TONES[i % SNAKE_TONES.length], col = tone.startsWith("--") ? `var(${tone})` : tone;
+    const d = snakePath(x1, y1, x2, y2);
+    out.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${CELL * 0.17}" stroke-linecap="round" stroke-linejoin="round" opacity=".88"/>`);
+    out.push(`<path d="${d}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-dasharray="3 7" stroke-linecap="round"/>`);
+    out.push(`<circle cx="${x1}" cy="${y1}" r="${CELL * 0.17}" fill="${col}"/><circle cx="${x1 - 4}" cy="${y1 - 3}" r="2.6" fill="#fff"/><circle cx="${x1 + 4}" cy="${y1 - 3}" r="2.6" fill="#fff"/><circle cx="${x1 - 4}" cy="${y1 - 3}" r="1.2" fill="#111"/><circle cx="${x1 + 4}" cy="${y1 - 3}" r="1.2" fill="#111"/>`);
+  });
+  // numbers on top
+  for (let p = 1; p <= b.n; p++){
+    const [x, y] = centerOf(p, L);
+    const lbl = p === 1 ? "START" : p === b.n ? "GOAL" : p;
+    out.push(`<text x="${x - CELL / 2 + 5}" y="${y - CELL / 2 + 14}" font-family="var(--mono)" font-size="${typeof lbl === "string" ? 9.5 : 12}" font-weight="700" fill="var(--muted)" stroke="var(--tile-a)" stroke-width="3" paint-order="stroke">${lbl}</text>`);
+  }
+  if (b.n > 0){ const [x, y] = centerOf(b.n, L); out.push(`<text x="${x}" y="${y + 9}" text-anchor="middle" font-size="24">🏁</text>`); }
+  svg.innerHTML = `<g id="gStatic">${out.join("")}</g><g id="gDyn"></g>`;
+  renderDynamic();
+}
+function renderDynamic(){
+  const b = ui.board; if (!b) return;
+  const L = ui.layout, out = [];
+  if ($("#optRoute").checked && ui.cfg && ui.cfg.rule === "classic"){
+    const pts = b.route.map(p => centerOf(p, L).join(",")).join(" ");
+    out.push(`<polyline points="${pts}" fill="none" stroke="var(--gold)" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round" stroke-linejoin="round"/>`);
+    b.route.forEach((p, i) => { if (i === 0) return; const [x, y] = centerOf(p, L); out.push(`<circle cx="${x}" cy="${y}" r="5" fill="var(--gold)"/>`); });
+  }
+  if ($("#optTrail").checked){
+    for (const pl of ui.players){
+      if (pl.path.length < 2) continue;
+      const pts = pl.path.map(p => centerOf(p, L).join(",")).join(" ");
+      out.push(`<polyline points="${pts}" fill="none" stroke="var(${pl.color})" stroke-width="3" opacity=".55" stroke-linejoin="round" stroke-linecap="round"/>`);
+    }
+  }
+  const showPolicy = $("#optPolicy").checked && ui.cfg && ui.cfg.rule === "classic" && policyActions();
+  $("#legendPolicy").hidden = !showPolicy;
+  if (showPolicy){
+    const acts = policyActions();
+    for (let p = 1; p < b.n; p++){
+      if (p in b.jumps) continue;
+      const d = acts[p - 1] + 1, good = b.opt[p].includes(d), [x, y] = centerOf(p, L);
+      out.push(`<rect x="${x + CELL / 2 - 19}" y="${y - CELL / 2 + 3}" width="16" height="15" rx="4" fill="var(${good ? "--good" : "--bad"})"/><text x="${x + CELL / 2 - 11}" y="${y - CELL / 2 + 14.5}" text-anchor="middle" font-family="var(--mono)" font-size="11" font-weight="700" fill="#fff">${d}</text>`);
+    }
+  }
+  if (ui.preview){
+    const [x, y] = centerOf(ui.preview.to, L);
+    out.push(`<rect x="${x - CELL / 2 + 2}" y="${y - CELL / 2 + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="8" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="6 4"/>`);
+  }
+  // tokens
+  const atSame = ui.players.length === 2 && ui.players[0].draw && ui.players[1].draw && Math.hypot(ui.players[0].draw[0] - ui.players[1].draw[0], ui.players[0].draw[1] - ui.players[1].draw[1]) < CELL * 0.3;
+  ui.players.forEach((pl, i) => {
+    if (!pl.draw) return;
+    let [x, y] = pl.draw; if (atSame) x += (i ? 1 : -1) * CELL * 0.17;
+    out.push(`<g><circle cx="${x}" cy="${y + 2}" r="${CELL * 0.27}" fill="rgba(0,0,0,.18)"/><circle cx="${x}" cy="${y}" r="${CELL * 0.27}" fill="var(--panel)" stroke="var(${pl.color})" stroke-width="4"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-size="${CELL * 0.33}">${pl.emoji}</text></g>`);
+  });
+  $("#gDyn").innerHTML = out.join("");
+}
+function policyActions(){
+  const c = ui.cfg, b = ui.board; if (!c || !b) return null;
+  if (c.model === "BFS"){ const a = new Int32Array(b.n); for (let s = 1; s < b.n; s++) a[s - 1] = (b.opt[s][0] || 1) - 1; return a; }
+  if (ui.agent && ui.agent.actions) return ui.agent.actions;
+  return null;
+}
+
+/* ======================================================================
+   Game flow
+   ====================================================================== */
+function setStatus(html){ $("#status").innerHTML = html; }
+function newPlayer(base){ return {...base, pos: 1, moves: 0, path: [1], draw: null, done: false, stuck: false, rolls: null, visits: new Map()}; }
+function speedMs(){ return 1100 - 10 * +$("#speed").value; }
+
+async function startGame(){
+  if (ui.busy) return;
+  stopPlaying();
+  const cfg = readCfg();
+  const b = buildBoard(cfg);
+  if (!b){ setStatus("Could not place that many snakes and ladders on this board. Lower the counts or change the seed."); return; }
+  const sameBoard = ui.board && ui.board.key === b.key;
+  ui.board = sameBoard ? ui.board : b; ui.cfg = cfg; ui.agent = null;
+  renderStatic();
+  if (TRAINABLE.includes(cfg.model)){
+    ui.busy = true; setControlsDisabled(true);
+    $("#progressBox").hidden = false;
+    const {total, unit} = budgetFor(cfg.model, ui.board.n, cfg.quality);
+    const cached = CACHE.has(agentKey(ui.board, cfg.model, cfg.quality, cfg.reward));
+    setStatus(cached ? "" : `Training <b>${cfg.model}</b> on this board (${total.toLocaleString()} ${unit})…`);
+    try {
+      let lastDraw = 0;
+      ui.agent = await trainAgent(ui.board, cfg.model, cfg.quality, cfg.reward, (p, live) => {
+        const now = performance.now(); if (now - lastDraw > 250){ lastDraw = now; renderTraining(live); }
+        $("#progressBar").style.width = (p * 100).toFixed(1) + "%";
+        $("#progressText").textContent = `${cfg.model}: ${(p * 100).toFixed(0)}%`;
+      });
+      setStatus(`<b>${cfg.model}</b> trained in ${ui.agent.time.toFixed(1)} s. ` + (ui.agent.game.success
+        ? `Its greedy game takes <b>${ui.agent.game.moves}</b> rolls (optimal ${ui.board.optMoves}).`
+        : `It does <b>not</b> reach the goal from square ${ui.agent.game.loop ?? "?"}; try more training effort.`));
+    } catch (e){
+      setStatus("Training cancelled."); ui.agent = null;
+    } finally {
+      ui.busy = false; setControlsDisabled(false); $("#progressBox").hidden = true; $("#progressBar").style.width = "0";
+    }
+    if (!ui.agent){ resetGame(); return; }
+  } else setStatus(cfg.rule === "lucky" ? `Best possible: <b>${getLucky(ui.board)[1].toFixed(2)}</b> rolls on average with two random dice.` : `This board can be finished in <b>${ui.board.optMoves}</b> rolls.`);
+  resetGame();
+  renderTraining();
+}
+function setControlsDisabled(d){ for (const id of ["start", "preset", "squares", "snakes", "ladders", "seed", "randBoard", "rule", "mode", "model", "quality", "reward", "arenaRun", "restart"]) $("#" + id).disabled = d; }
+function resetGame(){
+  stopPlaying();
+  const m = ui.cfg.mode;
+  ui.players = m === "free" ? [newPlayer(HUMAN)] : m === "race" ? [newPlayer(HUMAN), newPlayer(AI)] : [newPlayer(AI)];
+  for (const pl of ui.players) pl.draw = centerOf(1, ui.layout);
+  ui.turn = 0; ui.over = false; ui.hint = null; ui.preview = null;
+  $("#log").innerHTML = ""; $("#hintText").textContent = "";
+  $("#watchArea").hidden = m !== "watch"; $("#diceArea").hidden = m === "watch";
+  beginTurn();
+}
+function current(){ return ui.players[ui.turn]; }
+function rollTwo(){ return [1 + ((Math.random() * 6) | 0), 1 + ((Math.random() * 6) | 0)]; }
+function beginTurn(){
+  const pl = current();
+  if (ui.cfg.rule === "lucky" && !pl.rolls) pl.rolls = rollTwo();
+  ui.hint = null; ui.preview = null; $("#hintText").textContent = "";
+  renderAll();
+  if (pl.id === "ai" && !ui.over && ui.cfg.mode === "race") setTimeout(() => { if (!ui.over && current() === pl && !ui.anim) aiMove(); }, Math.max(250, speedMs() * 0.6));
+}
+function renderAll(){ renderDynamic(); renderTurn(); renderDice(); renderStats(); }
+
+function renderTurn(){
+  const pl = current(), b = ui.board, c = ui.cfg;
+  let who = pl.emoji, title, sub;
+  if (ui.over){
+    const winner = ui.players.find(p => p.done);
+    who = winner ? winner.emoji : "🤖";
+    title = winner ? (winner.id === "you" ? `You won in ${winner.moves} moves!` : `The AI won in ${winner.moves} moves`) : "Game over";
+    sub = c.rule === "classic" ? `Optimal is ${b.optMoves} moves. Press Restart for another go.` : `Best average is ${getLucky(b)[1].toFixed(2)} rolls.`;
+    if (!winner && ui.players.some(p => p.stuck)) sub = "The AI got stuck in a loop and never reaches the goal.";
+  } else if (pl.id === "you"){
+    title = "Your turn"; sub = c.rule === "classic" ? `You are on square ${pl.pos}. Choose a roll.` : `You rolled ${pl.rolls[0]} and ${pl.rolls[1]}. Pick one.`;
+  } else {
+    title = `${modelLabel()} is playing`; sub = c.mode === "watch" ? "Press Play or Step." : "Thinking…";
+  }
+  $("#turn").innerHTML = `<div class="who">${who}</div><div class="txt"><b>${esc(title)}</b><span>${esc(sub)}</span></div>`;
+  const pills = [`<span class="pill">${esc(b.label)}</span>`, `<span class="pill">${c.rule === "classic" ? "Classic" : "Lucky dice"}</span>`,
+                 `<span class="pill">${{free: "Free play", race: "Race", watch: "Watching"}[c.mode]}</span>`];
+  if (c.mode !== "free") pills.push(`<span class="pill">🤖 ${esc(modelLabel())}</span>`);
+  if (ui.over && ui.players.some(p => p.done)) pills.unshift(`<span class="pill win">🏁 Finished</span>`);
+  $("#banner").innerHTML = pills.join("");
+}
+function modelLabel(){ const all = [...MODELS.classic, ...MODELS.lucky]; const f = all.find(m => m[0] === ui.cfg.model); return f ? f[1].replace(/ \(.*\)$/, "") : ui.cfg.model; }
+function dieFace(d){ const on = {1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8]}[d]; let s = '<span class="face" aria-hidden="true">'; for (let i = 0; i < 9; i++) s += `<i class="${on.includes(i) ? "on" : ""}"></i>`; return s + "</span>"; }
+function outcomeCaption(pos, d){
+  const b = ui.board, [nw, k] = nextSquare(pos, d, b.n, b.jumps);
+  if (k === "invalid") return ['<span class="die-cap">overshoots</span>', k, nw];
+  if (k === "ladder") return [`<span class="die-cap up">→ ${nw} 🪜</span>`, k, nw];
+  if (k === "snake") return [`<span class="die-cap down">→ ${nw} 🐍</span>`, k, nw];
+  if (k === "goal") return [`<span class="die-cap goal">→ ${nw} 🏁</span>`, k, nw];
+  return [`<span class="die-cap">→ ${nw}</span>`, k, nw];
+}
+function renderDice(){
+  const box = $("#dice"), pl = current(), c = ui.cfg;
+  const human = ui.players.find(p => p.id === "you");
+  if (!human){ box.innerHTML = ""; return; }
+  const myTurn = pl.id === "you" && !ui.over && !ui.anim;
+  const strict = $("#optStrict").checked;
+  const values = c.rule === "classic" ? [1, 2, 3, 4, 5, 6] : (human.rolls || [1, 1]);
+  $("#diceTitle").textContent = c.rule === "classic" ? "Choose your roll" : "Your two rolls · pick one";
+  box.className = "dice" + (c.rule === "lucky" ? " two" : "");
+  let html = "", anyValid = false;
+  values.forEach((d, i) => {
+    const [cap, k] = outcomeCaption(human.pos, d);
+    const disabled = !myTurn || (k === "invalid" && !strict);
+    if (!(k === "invalid" && !strict)) anyValid = true;
+    const best = ui.hint && ui.hint.includes(c.rule === "classic" ? d : i);
+    html += `<button class="die-btn${best ? " best" : ""}" data-i="${i}" data-d="${d}" ${disabled ? "disabled" : ""} aria-label="Play a ${d}">${dieFace(d)}${cap}</button>`;
+  });
+  if (c.rule === "lucky" && myTurn && !anyValid) html += `<button class="die-btn" data-pass="1" style="grid-column:1/-1">Both rolls overshoot · pass the turn</button>`;
+  box.innerHTML = html;
+  $("#hint").disabled = !myTurn; $("#restart").disabled = ui.busy;
+}
+function renderStats(){
+  const b = ui.board, c = ui.cfg, items = [];
+  if (c.rule === "classic") items.push(["Optimal (BFS)", b.optMoves]);
+  else items.push(["Best average rolls", getLucky(b)[1].toFixed(2)]);
+  for (const pl of ui.players) items.push([pl.id === "you" ? "Your moves" : "AI moves", pl.moves + (pl.stuck ? " · stuck" : "")]);
+  for (const pl of ui.players) items.push([pl.id === "you" ? "Your square" : "AI square", `${pl.pos} / ${b.n}`]);
+  if (ui.agent) items.push(["Model's optimal rolls", ui.agent.optPct.toFixed(0) + "%"]);
+  $("#stats").innerHTML = items.map(([k, v]) => `<div class="stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
+}
+function addLog(pl, d, from, to, kind, extra = ""){
+  const txt = {ladder: `<span class="k-ladder">ladder ${from + d} → ${to}</span>`, snake: `<span class="k-snake">snake ${from + d} → ${to}</span>`,
+               invalid: `<span class="k-invalid">overshoot, stays on ${to}</span>`, goal: `<span class="k-goal">reached the goal!</span>`, normal: `→ ${to}`}[kind];
+  const li = document.createElement("li"); li.innerHTML = `${pl.emoji} rolled <b>${d}</b> ${txt}${extra}`;
+  $("#log").prepend(li);
+}
+
+async function animateTo(pl, d, from, to, kind){
+  const L = ui.layout;
+  if (!$("#optAnim").checked || kind === "invalid"){ pl.draw = centerOf(to, L); renderDynamic(); return; }
+  ui.anim = true; renderDice();
+  const hop = clamp(speedMs() / 7, 45, 140);
+  const steps = []; for (let s = from + 1; s <= Math.min(from + d, ui.board.n); s++) steps.push(s);
+  for (const s of steps){ pl.draw = centerOf(s, L); renderDynamic(); await sleep(hop); }
+  if (to !== from + d){
+    const [x1, y1] = centerOf(from + d, L), [x2, y2] = centerOf(to, L), dur = 420, t0 = performance.now();
+    await new Promise(res => { const tick = now => { const t = Math.min(1, (now - t0) / dur), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      pl.draw = [x1 + (x2 - x1) * e, y1 + (y2 - y1) * e]; renderDynamic(); t < 1 ? requestAnimationFrame(tick) : res(); }; requestAnimationFrame(tick); });
+  }
+  pl.draw = centerOf(to, L); ui.anim = false;
+}
+async function playMove(pl, d){
+  const b = ui.board, from = pl.pos, [to, kind] = nextSquare(from, d, b.n, b.jumps);
+  pl.moves++; pl.pos = to; if (to !== from) { if (to !== from + d && kind !== "invalid") pl.path.push(from + d); pl.path.push(to); }
+  pl.rolls = null;
+  addLog(pl, d, from, to, kind);
+  await animateTo(pl, d, from, to, kind);
+  if (to === b.n){ pl.done = true; finish(); return; }
+  if (pl.id === "ai" && ui.cfg.rule === "classic" && ui.cfg.model !== "Random"){
+    const v = (pl.visits.get(to) || 0) + 1; pl.visits.set(to, v);
+    if (v > 2 || pl.moves >= 4 * b.n){ pl.stuck = true; addLogNote(`🤖 is stuck: its policy loops around square ${to}.`);
+      if (ui.cfg.mode === "race"){ ui.players = ui.players.filter(p => p !== pl).concat([pl]); ui.turn = 0; nextTurnSkipStuck(); return; }
+      ui.over = true; stopPlaying(); renderAll(); return; }
+  }
+  if (pl.moves >= 8 * b.n){ ui.over = true; stopPlaying(); renderAll(); return; }
+  advanceTurn();
+}
+function addLogNote(t){ const li = document.createElement("li"); li.textContent = t; $("#log").prepend(li); }
+function nextTurnSkipStuck(){ const alive = ui.players.filter(p => !p.stuck && !p.done); if (!alive.length){ ui.over = true; renderAll(); return; } ui.turn = ui.players.indexOf(alive[0]); beginTurn(); }
+function advanceTurn(){
+  if (ui.cfg.mode === "race"){
+    let t = ui.turn; for (let k = 0; k < ui.players.length; k++){ t = (t + 1) % ui.players.length; if (!ui.players[t].stuck) break; }
+    ui.turn = t;
+  }
+  beginTurn();
+}
+function finish(){
+  ui.over = true; stopPlaying(); renderAll();
+  const human = ui.players.find(p => p.id === "you"), winner = ui.players.find(p => p.done);
+  if (human){
+    recordScore({when: new Date().toISOString(), board: ui.board.label, rule: ui.cfg.rule, mode: ui.cfg.mode, model: ui.cfg.mode === "race" ? modelLabel() : "–",
+      moves: human.done ? human.moves : null, optimal: ui.cfg.rule === "classic" ? ui.board.optMoves : +getLucky(ui.board)[1].toFixed(2), result: winner && winner.id === "you" ? "won" : "lost"});
+  }
+  toast(winner ? (winner.id === "you" ? `You finished in ${winner.moves} moves 🎉` : `The AI finished in ${winner.moves} moves`) : "Game over");
+}
+function aiDecide(pl){
+  const c = ui.cfg, b = ui.board;
+  if (c.rule === "lucky"){
+    const [d1, d2] = pl.rolls, n1 = nextSquare(pl.pos, d1, b.n, b.jumps), n2 = nextSquare(pl.pos, d2, b.n, b.jumps);
+    if (c.model === "pick2-random") return Math.random() < 0.5 ? d1 : d2;
+    if (c.model === "pick2-greedy") return n2[0] > n1[0] ? d2 : d1;
+    const V = getLucky(b); return V[n2[0]] < V[n1[0]] ? d2 : d1;
+  }
+  if (c.model === "BFS") return b.opt[pl.pos][0];
+  if (c.model === "Random") return 1 + ((Math.random() * 6) | 0);
+  return ui.agent.actions[pl.pos - 1] + 1;
+}
+async function aiMove(){
+  const pl = current(); if (!pl || pl.id !== "ai" || ui.over || ui.anim) return;
+  if (ui.cfg.rule === "lucky" && !pl.rolls) pl.rolls = rollTwo();
+  const d = aiDecide(pl);
+  if (ui.cfg.rule === "lucky"){ const li = document.createElement("li"); li.innerHTML = `🤖 rolled ${pl.rolls[0]} and ${pl.rolls[1]}, picks <b>${d}</b>`; $("#log").prepend(li); }
+  await playMove(pl, d);
+}
+async function humanPick(d, idx){
+  const pl = current(); if (!pl || pl.id !== "you" || ui.over || ui.anim) return;
+  await playMove(pl, d);
+}
+function showHint(){
+  const pl = current(), c = ui.cfg, b = ui.board; if (!pl || pl.id !== "you") return;
+  if (c.rule === "classic"){
+    ui.hint = b.opt[pl.pos].slice();
+    let txt = `Best roll${ui.hint.length > 1 ? "s" : ""}: ${ui.hint.join(" or ")} (finishes in ${b.V[pl.pos]} more moves).`;
+    const acts = policyActions();
+    if (acts && c.model !== "BFS"){ const m = acts[pl.pos - 1] + 1; txt += ` ${modelLabel()} would play ${m}${b.opt[pl.pos].includes(m) ? " ✓" : " ✗"}.`; }
+    $("#hintText").textContent = txt;
+  } else {
+    const V = getLucky(b), [d1, d2] = pl.rolls, v1 = V[nextSquare(pl.pos, d1, b.n, b.jumps)[0]], v2 = V[nextSquare(pl.pos, d2, b.n, b.jumps)[0]];
+    ui.hint = v1 <= v2 ? [0] : [1]; if (Math.abs(v1 - v2) < 1e-9) ui.hint = [0, 1];
+    $("#hintText").textContent = `Expected rolls left: ${v1.toFixed(2)} with ${d1}, ${v2.toFixed(2)} with ${d2}.`;
+  }
+  renderDice();
+}
+function stopPlaying(){ ui.playing = false; clearTimeout(ui.playTimer); $("#playPause").textContent = "▶ Play"; }
+async function playLoop(){
+  if (!ui.playing) return;
+  if (ui.over){ stopPlaying(); return; }
+  await aiMove();
+  if (ui.playing && !ui.over) ui.playTimer = setTimeout(playLoop, speedMs());
+  else if (ui.over) stopPlaying();
+}
+
+/* ======================================================================
+   Training tab
+   ====================================================================== */
+function renderTraining(liveAgent){
+  const b = ui.board, cv = $("#curve"); if (!b) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = 300;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px";
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const agents = [...CACHE.values()].filter(a => a.boardKey === b.key && (!ui.cfg || (a.reward === ui.cfg.reward && a.mult === ui.cfg.quality)));
+  if (liveAgent && liveAgent.hist && liveAgent.boardKey === b.key) agents.push(liveAgent);
+  const roll = a => { const L = a.hist.len, w = 50, outA = []; let s = 0; for (let i = 0; i < L.length; i++){ s += L[i]; if (i >= w) s -= L[i - w]; outA.push(s / Math.min(i + 1, w)); } return outA; };
+  const rolled = agents.map(roll);
+  const ink = css("--ink"), muted = css("--muted"), line = css("--line"), gold = css("--gold");
+  const pad = {l: 44, r: 14, t: 14, b: 34}, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const maxEp = Math.max(10, ...agents.map(a => a.hist.len.length));
+  const peak = Math.max(b.optMoves * 2, ...rolled.map(r => r.length ? Math.max(...r) : 0));
+  const yMax = Math.min(4 * b.n, Math.ceil(peak * 1.08 / 5) * 5);
+  const X = e => pad.l + pw * Math.log10(Math.max(1, e)) / Math.log10(maxEp), Y = v => pad.t + ph * (1 - Math.min(v, yMax) / yMax);
+  g.font = "11px " + css("--mono"); g.fillStyle = muted; g.strokeStyle = line; g.lineWidth = 1;
+  for (let k = 0; k <= 4; k++){ const v = yMax * k / 4, y = Y(v); g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke(); g.fillText(Math.round(v), 8, y + 4); }
+  for (let e = 1; e <= maxEp; e *= 10){ const x = X(e); g.beginPath(); g.moveTo(x, pad.t); g.lineTo(x, pad.t + ph); g.stroke(); g.fillText(e.toLocaleString(), x - 6, H - 14); }
+  g.fillText("training games →", W - pad.r - 110, H - 2);
+  g.strokeStyle = gold; g.setLineDash([6, 5]); g.lineWidth = 2; g.beginPath(); g.moveTo(pad.l, Y(b.optMoves)); g.lineTo(W - pad.r, Y(b.optMoves)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = gold; g.fillText(`optimal ${b.optMoves}`, pad.l + 8, Y(b.optMoves) - 6);
+  agents.forEach((a, k) => {
+    const R = rolled[k]; g.strokeStyle = MODEL_COLORS[a.name]; g.lineWidth = (a === ui.agent || a.live) ? 3 : 1.8; g.beginPath();
+    const step = Math.max(1, Math.floor(R.length / 600));
+    for (let i = 0; i < R.length; i++) if (i % step === 0 || i === R.length - 1){ const x = X(i + 1), y = Y(R[i]); i === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke();
+  });
+  if (!agents.length){ g.fillStyle = muted; g.font = "14px " + css("--body"); g.fillText("Pick a learning model (Q-Learning, SARSA, DQN, PPO or A2C) and press Start.", pad.l + 10, pad.t + ph / 2); }
+  $("#curveLegend").innerHTML = agents.map(a => `<span><i class="sw" style="background:${MODEL_COLORS[a.name]}"></i>${a.name}${a.live ? " (training…)" : ""}</span>`).join("") + `<span><i class="sw" style="background:var(--gold)"></i>BFS optimal</span>`;
+  if (liveAgent) return;
+  const a = ui.agent;
+  $("#agentTitle").textContent = a ? `Selected model · ${a.name}` : "Selected model";
+  if (a){
+    const kv = [["Training budget", a.budget], ["Training time", a.time.toFixed(1) + " s"], ["Training games", a.hist.len.length.toLocaleString()],
+      ["Reaches the goal", a.game.success ? "yes" : "no (loops)"], ["Moves (greedy game)", a.game.success ? `${a.game.moves} (optimal ${b.optMoves})` : "–"],
+      ["Optimal roll on", a.optPct.toFixed(1) + "% of squares"], ["Games to converge", a.converge ? a.converge.toLocaleString() : "not within budget"],
+      ["Reward", a.reward === "min" ? "fewest rolls" : "brief +20 / −20"]];
+    $("#agentInfo").innerHTML = kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+    $("#agentNote").textContent = "Converged = the first game where, over the last 100 games, at least 95% reached the goal using at most 1.5× the optimal moves (the notebook's criterion).";
+  } else {
+    $("#agentInfo").innerHTML = `<dt>Model</dt><dd>${esc(ui.cfg ? modelLabel() : "–")}</dd><dt>Training</dt><dd>none needed</dd>`;
+    $("#agentNote").textContent = "BFS, the lucky-dice strategies and the random policy are computed directly, so they have no learning curve.";
+  }
+}
+
+/* ======================================================================
+   Arena
+   ====================================================================== */
+async function runArena(){
+  if (ui.busy || !ui.board) return;
+  if (ui.cfg.rule !== "classic"){ toast("The arena compares the learning agents on the classic rule."); return; }
+  ui.busy = true; setControlsDisabled(true); $("#progressBox").hidden = false;
+  const b = ui.board, q = ui.cfg.quality, rw = ui.cfg.reward, rows = [];
+  try {
+    for (const [i, name] of TRAINABLE.entries()){
+      let lastDraw = 0;
+      const a = await trainAgent(b, name, q, rw, (p, live) => { const now = performance.now(); if (now - lastDraw > 250){ lastDraw = now; renderTraining(live); } $("#progressBar").style.width = ((i + p) / TRAINABLE.length * 100).toFixed(1) + "%"; $("#progressText").textContent = `Arena: ${name} ${(p * 100).toFixed(0)}%`; });
+      rows.push(a); renderArena(rows); renderTraining();
+    }
+    toast("Arena finished");
+  } catch (e){ toast("Arena cancelled"); }
+  finally { ui.busy = false; setControlsDisabled(false); $("#progressBox").hidden = true; $("#progressBar").style.width = "0"; }
+}
+function renderArena(rows){
+  const b = ui.board, maxM = Math.max(b.optMoves, ...rows.map(r => r.game.success ? r.game.moves : 0));
+  let h = `<table><thead><tr><th>Model</th><th>Reaches goal</th><th>Moves</th><th></th><th>Optimal rolls</th><th>Games to converge</th><th>Train time</th></tr></thead><tbody>`;
+  h += `<tr><td><span class="dot" style="background:var(--gold)"></span>BFS optimal</td><td>yes</td><td class="num">${b.optMoves}</td><td><span class="mbar" style="width:${(b.optMoves / maxM * 120).toFixed(0)}px;background:var(--gold)"></span></td><td class="num">100%</td><td class="num">–</td><td class="num">–</td></tr>`;
+  for (const r of rows){
+    h += `<tr><td><span class="dot" style="background:${MODEL_COLORS[r.name]}"></span>${r.name}</td><td>${r.game.success ? "yes" : "no"}</td><td class="num">${r.game.success ? r.game.moves : "–"}</td>
+      <td>${r.game.success ? `<span class="mbar" style="width:${(r.game.moves / maxM * 120).toFixed(0)}px;background:${MODEL_COLORS[r.name]}"></span>` : ""}</td>
+      <td class="num">${r.optPct.toFixed(1)}%</td><td class="num">${r.converge ? r.converge.toLocaleString() : "–"}</td><td class="num">${r.time.toFixed(1)} s</td></tr>`;
+  }
+  $("#arenaTable").innerHTML = h + "</tbody></table>";
+}
+
+/* ======================================================================
+   Scoreboard
+   ====================================================================== */
+const SCORE_KEY = "smartdice.scores.v1";
+function loadScores(){ try { ui.scores = JSON.parse(localStorage.getItem(SCORE_KEY) || "[]"); } catch (e){ ui.scores = []; } }
+function saveScores(){ try { localStorage.setItem(SCORE_KEY, JSON.stringify(ui.scores.slice(0, 100))); } catch (e){} }
+function recordScore(r){ ui.scores.unshift(r); saveScores(); renderScores(); }
+function renderScores(){
+  if (!ui.scores.length){ $("#scoreTable").innerHTML = `<div class="empty">Finish a game to put your first score on the board.</div>`; return; }
+  let h = `<table><thead><tr><th>When</th><th>Board</th><th>Rule</th><th>Mode</th><th>Result</th><th>Your moves</th><th>Optimal</th></tr></thead><tbody>`;
+  for (const s of ui.scores){
+    const d = new Date(s.when);
+    h += `<tr><td>${d.toLocaleDateString()} ${d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</td><td>${esc(s.board)}</td><td>${s.rule === "classic" ? "Classic" : "Lucky"}</td>
+      <td>${s.mode === "race" ? "Race vs " + esc(s.model) : "Solo"}</td><td>${s.result === "won" ? "🏆 won" : "lost"}</td><td class="num">${s.moves ?? "–"}</td><td class="num">${s.optimal}</td></tr>`;
+  }
+  $("#scoreTable").innerHTML = h + "</tbody></table>";
+}
+
+/* ======================================================================
+   Wiring
+   ====================================================================== */
+$("#preset").addEventListener("change", () => { applyPresetToControls(); });
+for (const id of ["squares", "snakes", "ladders"]) $("#" + id).addEventListener("input", () => { $("#preset").value = "custom"; syncRangeLimits(); });
+$("#seed").addEventListener("input", () => { $("#preset").value = "custom"; });
+$("#randBoard").addEventListener("click", () => { $("#preset").value = "custom"; $("#seed").value = (Math.random() * 100000) | 0; startGame(); });
+$("#rule").addEventListener("change", fillModels);
+$("#model").addEventListener("change", syncFieldVisibility);
+$("#start").addEventListener("click", startGame);
+$("#cancel").addEventListener("click", () => { if (cancelToken) cancelToken.cancel = true; });
+$("#restart").addEventListener("click", () => { if (ui.board && !ui.busy) resetGame(); });
+$("#hint").addEventListener("click", showHint);
+$("#dice").addEventListener("click", e => {
+  const btn = e.target.closest("button"); if (!btn || btn.disabled) return;
+  if (btn.dataset.pass){ const pl = current(); pl.moves++; pl.rolls = null; addLogNote("😎 both rolls overshoot, turn passed."); advanceTurn(); return; }
+  ui.preview = null; humanPick(+btn.dataset.d, +btn.dataset.i);
+});
+$("#dice").addEventListener("pointerover", e => {
+  const btn = e.target.closest("button[data-d]"); const human = ui.players.find(p => p.id === "you");
+  if (!btn || btn.disabled || !human) return;
+  const [to, k] = nextSquare(human.pos, +btn.dataset.d, ui.board.n, ui.board.jumps); ui.preview = k === "invalid" ? null : {to}; renderDynamic();
+});
+$("#dice").addEventListener("pointerleave", () => { ui.preview = null; renderDynamic(); });
+$("#playPause").addEventListener("click", () => {
+  if (ui.over || !ui.board) return;
+  if (ui.playing){ stopPlaying(); return; }
+  ui.playing = true; $("#playPause").textContent = "⏸ Pause"; playLoop();
+});
+$("#step").addEventListener("click", () => { if (!ui.playing) aiMove(); });
+for (const id of ["optTrail", "optRoute", "optPolicy"]) $("#" + id).addEventListener("change", renderDynamic);
+$("#optStrict").addEventListener("change", renderDice);
+document.querySelectorAll('[role="tab"]').forEach(tab => tab.addEventListener("click", () => {
+  document.querySelectorAll('[role="tab"]').forEach(t => { const on = t === tab; t.setAttribute("aria-selected", on); $("#" + t.getAttribute("aria-controls")).hidden = !on; });
+  if (tab.id === "tab-train") renderTraining();
+}));
+$("#arenaRun").addEventListener("click", runArena);
+$("#clearScores").addEventListener("click", () => { ui.scores = []; saveScores(); renderScores(); });
+window.addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(renderTraining, 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => renderTraining());
+
+// boot: medium board, Q-Learning, free play
+fillModels(); applyPresetToControls(); loadScores(); renderScores();
+$("#model").value = "BFS"; syncFieldVisibility();
+startGame();
+</script>

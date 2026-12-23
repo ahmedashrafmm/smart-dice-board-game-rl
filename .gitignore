@@ -1,0 +1,7 @@
+Smart_Dice_Board_Game.html
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.venv/
+~$*
+.~lock.*
